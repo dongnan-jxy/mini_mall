@@ -20,6 +20,7 @@ export default function CartTable({
 }) {
   const router = useRouter();
   const [pendingId, setPendingId] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
   async function changeQuantity(item: CartItem, quantity: number) {
@@ -27,7 +28,7 @@ export default function CartTable({
     setError("");
 
     const response = await fetch(`/api/cart/${item.id}`, {
-      method: "PATCH",
+      method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ quantity }),
     });
@@ -62,6 +63,28 @@ export default function CartTable({
     router.refresh();
   }
 
+  async function submitOrder() {
+    setSubmitting(true);
+    setError("");
+
+    const response = await fetch("/api/orders", { method: "POST" });
+
+    if (response.status === 401) {
+      router.push("/login?next=/cart");
+      return;
+    }
+
+    if (!response.ok) {
+      const body = await response.json().catch(() => null);
+      setError(body?.error ?? "提交订单失败，请重试");
+      setSubmitting(false);
+      return;
+    }
+
+    const body = (await response.json()) as { order: { id: string } };
+    router.push(`/orders/${body.order.id}`);
+  }
+
   const buttonClass =
     "flex h-8 w-8 items-center justify-center rounded-lg border border-zinc-300 text-sm transition hover:border-brand hover:text-brand disabled:cursor-not-allowed disabled:opacity-40 dark:border-zinc-700";
 
@@ -76,7 +99,16 @@ export default function CartTable({
             href={`/products/${item.product.id}`}
             className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-gradient-to-br from-rose-100 to-amber-100 text-xl font-bold text-brand dark:from-rose-950 dark:to-amber-950"
           >
-            {item.product.name.slice(0, 1)}
+            {item.product.imageUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={item.product.imageUrl}
+                alt={item.product.name}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              item.product.name.slice(0, 1)
+            )}
           </Link>
 
           <div className="min-w-32 flex-1">
@@ -132,17 +164,27 @@ export default function CartTable({
 
       {error ? <p className="text-sm text-red-600">{error}</p> : null}
 
-      <div className="flex items-center justify-between rounded-xl bg-brand-light p-4 dark:bg-zinc-900">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl bg-brand-light p-4 dark:bg-zinc-900">
         <span className="text-sm text-zinc-600 dark:text-zinc-300">
           共 {totalQuantity} 件商品
         </span>
-        <span className="text-xl font-semibold text-brand">
-          合计 {formatPrice(subtotal)}
-        </span>
+        <div className="flex items-center gap-4">
+          <span className="text-xl font-semibold text-brand">
+            合计 {formatPrice(subtotal)}
+          </span>
+          <button
+            type="button"
+            onClick={submitOrder}
+            disabled={submitting}
+            className="rounded-xl bg-brand px-5 py-2.5 text-sm font-medium text-white transition hover:bg-brand-dark disabled:opacity-60"
+          >
+            {submitting ? "提交中..." : "提交订单"}
+          </button>
+        </div>
       </div>
 
       <p className="text-xs text-zinc-500">
-        会员折扣将在结算时计算
+        会员折扣将在提交订单时计算
       </p>
     </div>
   );

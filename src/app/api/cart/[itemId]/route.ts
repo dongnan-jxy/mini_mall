@@ -4,7 +4,7 @@ import { removeCartItem, updateCartItem } from "@/lib/cart";
 import { updateCartItemSchema } from "@/lib/validators";
 
 /** 修改购物车项数量（quantity 为 0 时删除） */
-export async function PATCH(
+export async function PUT(
   request: Request,
   { params }: { params: Promise<{ itemId: string }> },
 ) {

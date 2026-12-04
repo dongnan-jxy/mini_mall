@@ -111,6 +111,12 @@ const products = [
   },
 ];
 
+// 商品占位图：public/images/products/<id>.svg
+const productsWithImages = products.map((product) => ({
+  ...product,
+  imageUrl: `/images/products/${product.id}.svg`,
+}));
+
 async function main() {
   // 开发环境账号：管理员 + 演示会员（累计消费 ¥79,000，心悦1级，支付一笔订单后可升心悦2级）
   const adminPasswordHash = await bcrypt.hash("Admin123456", 10);
@@ -157,7 +163,7 @@ async function main() {
     });
   }
 
-  for (const product of products) {
+  for (const product of productsWithImages) {
     const { id, ...data } = product;
     await prisma.product.upsert({
       where: { id },

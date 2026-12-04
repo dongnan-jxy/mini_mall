@@ -21,7 +21,8 @@ Mini Mall 是一个全栈单体微型电商项目，功能范围：
 - [x] 商品模块：公开 API、首页（搜索/分类/分页）、详情页
 - [x] 最小认证：注册 / 登录 / 登出 / me，JWT httpOnly Cookie，proxy 守卫
 - [x] 购物车：查看 / 加购 / 改数量 / 删除，库存与归属校验，Header 徽标
-- [ ] 结算 / 订单 / 会员折扣 / 后台管理
+- [x] 订单：购物车下单（会员折扣快照）、列表、详情、模拟支付、取消
+- [ ] 结算页（地址填写）/ 后台管理
 - 实施顺序见 `docs/architecture.md` 第六节。
 
 ## 技术栈（版本已锁定）
@@ -114,7 +115,8 @@ SQLite 不支持 Prisma enum，所有状态字段用 `String` + `lib/constants.t
 
 - 下单时按用户**当前**等级计算 `originalAmount / discountRate / totalAmount` 并快照到订单；升级不影响历史订单。
 - 支付成功时执行 `markOrderPaid()` 事务：`totalSpent += totalAmount` → 重算 `memberLevel`。模拟支付 API 与后台改状态共用此函数。
-- 跨越门槛的订单按支付前等级计价；升级只升不降。
+- 取消已支付订单会退款：`totalSpent -= totalAmount`（不低于 0）→ 重算 `memberLevel`，允许降级；取消未支付订单只回补库存。
+- 跨越门槛的订单按支付前等级计价；正常支付升级只升不降，退款重算可能降级。
 
 ## 编码约定
 

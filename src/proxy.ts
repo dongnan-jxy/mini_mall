@@ -31,5 +31,14 @@ export default async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/cart", "/cart/:path*", "/api/cart", "/api/cart/:path*"],
+  matcher: [
+    "/cart",
+    "/cart/:path*",
+    "/api/cart",
+    "/api/cart/:path*",
+    "/orders",
+    "/orders/:path*",
+    "/api/orders",
+    "/api/orders/:path*",
+  ],
 };
