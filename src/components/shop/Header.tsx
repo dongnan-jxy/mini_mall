@@ -1,12 +1,11 @@
 import Link from "next/link";
 import LogoutButton from "@/components/shop/LogoutButton";
-import { getCurrentUser } from "@/lib/auth";
+import type { PublicUser } from "@/lib/auth";
 import { getCart } from "@/lib/cart";
 import { ROLE } from "@/lib/constants";
 
 /** 全站头部：登录状态与购物车数量 */
-export default async function Header() {
-  const user = await getCurrentUser();
+export default async function Header({ user }: { user: PublicUser | null }) {
   const cartCount = user ? (await getCart(user.id)).totalQuantity : 0;
 
   return (

@@ -27,6 +27,10 @@ const nextConfig: NextConfig = {
   // Prisma 引擎为原生模块，交给 Node 直接加载，避免 Turbopack 打包
   serverExternalPackages: ["@prisma/client", "prisma"],
   poweredByHeader: false,
+  experimental: {
+    // proxy 会缓冲匹配路由的请求体；与 /api/assistant 的 64 KB 上限保持一致
+    proxyClientMaxBodySize: "64kb",
+  },
   turbopack: {
     rules: {
       "*.css": {
