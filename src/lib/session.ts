@@ -6,7 +6,6 @@ import type { Role } from "@/lib/constants";
 export type SessionPayload = {
   sub: string;
   role: Role;
-  name: string;
 };
 
 /** 读取 JWT 签名密钥（AUTH_SECRET 必须在 .env 中配置） */
@@ -36,7 +35,7 @@ export async function signSession(
   payload: SessionPayload,
   expiresIn: string = "7d",
 ): Promise<string> {
-  return new SignJWT({ role: payload.role, name: payload.name })
+  return new SignJWT({ role: payload.role })
     .setProtectedHeader({ alg: "HS256" })
     .setSubject(payload.sub)
     .setIssuedAt()
@@ -53,8 +52,7 @@ export async function verifySession(
 
     if (
       typeof payload.sub !== "string" ||
-      typeof payload.role !== "string" ||
-      typeof payload.name !== "string"
+      typeof payload.role !== "string"
     ) {
       return null;
     }
@@ -62,7 +60,6 @@ export async function verifySession(
     return {
       sub: payload.sub,
       role: payload.role as Role,
-      name: payload.name,
     };
   } catch {
     return null;

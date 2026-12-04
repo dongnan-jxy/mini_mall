@@ -99,7 +99,7 @@ export default function AuthForm({
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           required
-          minLength={isRegister ? 8 : 1}
+          minLength={isRegister ? 6 : 1}
           className="h-11 w-full rounded-xl border border-zinc-300 bg-white px-3 outline-none transition focus:border-brand dark:border-zinc-700 dark:bg-zinc-900"
         />
       </label>

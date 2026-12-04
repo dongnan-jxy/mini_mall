@@ -1,11 +1,10 @@
 import { cookies } from "next/headers";
-import {
-  SESSION_COOKIE,
-  SESSION_MAX_AGE,
-  type Role,
-} from "@/lib/constants";
+import { SESSION_COOKIE, SESSION_MAX_AGE, type Role } from "@/lib/constants";
 import { prisma } from "@/lib/db";
-import { verifySession } from "@/lib/session";
+import { signSession, verifySession } from "@/lib/session";
+
+// 密码哈希与校验由 session 模块实现，这里统一重导出
+export { hashPassword, verifyPassword } from "@/lib/session";
 
 /** 暴露给页面与接口的当前用户信息（不含密码哈希） */
 export type PublicUser = {
@@ -17,8 +16,27 @@ export type PublicUser = {
   totalSpent: number;
 };
 
-/** 读取当前登录用户；未登录或会话失效返回 null */
-export async function getCurrentUser(): Promise<PublicUser | null> {
+/** Cookie 中解析出的会话信息 */
+export type SessionInfo = {
+  userId: string;
+  role: Role;
+};
+
+/** 写入登录会话 Cookie */
+export async function setSession(userId: string, role: Role): Promise<void> {
+  const token = await signSession({ sub: userId, role });
+  const cookieStore = await cookies();
+  cookieStore.set(SESSION_COOKIE, token, {
+    httpOnly: true,
+    sameSite: "lax",
+    path: "/",
+    maxAge: SESSION_MAX_AGE,
+    secure: process.env.NODE_ENV === "production",
+  });
+}
+
+/** 从 Cookie 读取并验证当前会话 */
+export async function getSession(): Promise<SessionInfo | null> {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE)?.value;
   if (!token) {
@@ -30,8 +48,18 @@ export async function getCurrentUser(): Promise<PublicUser | null> {
     return null;
   }
 
+  return { userId: session.sub, role: session.role };
+}
+
+/** 获取当前登录用户的完整信息；未登录或会话失效返回 null */
+export async function getCurrentUser(): Promise<PublicUser | null> {
+  const session = await getSession();
+  if (!session) {
+    return null;
+  }
+
   const user = await prisma.user.findUnique({
-    where: { id: session.sub },
+    where: { id: session.userId },
     select: {
       id: true,
       email: true,
@@ -49,20 +77,8 @@ export async function getCurrentUser(): Promise<PublicUser | null> {
   return { ...user, role: user.role as Role };
 }
 
-/** 写入登录会话 Cookie */
-export async function setSessionCookie(token: string): Promise<void> {
-  const cookieStore = await cookies();
-  cookieStore.set(SESSION_COOKIE, token, {
-    httpOnly: true,
-    sameSite: "lax",
-    path: "/",
-    maxAge: SESSION_MAX_AGE,
-    secure: process.env.NODE_ENV === "production",
-  });
-}
-
 /** 清除登录会话 Cookie */
-export async function clearSessionCookie(): Promise<void> {
+export async function clearSession(): Promise<void> {
   const cookieStore = await cookies();
   cookieStore.set(SESSION_COOKIE, "", {
     httpOnly: true,

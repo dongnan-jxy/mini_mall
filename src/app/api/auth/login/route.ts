@@ -1,8 +1,7 @@
 import { NextResponse } from "next/server";
-import { setSessionCookie } from "@/lib/auth";
+import { setSession, verifyPassword } from "@/lib/auth";
 import type { Role } from "@/lib/constants";
 import { prisma } from "@/lib/db";
-import { signSession, verifyPassword } from "@/lib/session";
 import { loginSchema } from "@/lib/validators";
 
 /** 用户登录：校验密码并签发会话 Cookie */
@@ -24,12 +23,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "邮箱或密码错误" }, { status: 401 });
   }
 
-  const token = await signSession({
-    sub: user.id,
-    role: user.role as Role,
-    name: user.name,
-  });
-  await setSessionCookie(token);
+  await setSession(user.id, user.role as Role);
 
   return NextResponse.json({
     user: {

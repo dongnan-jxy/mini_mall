@@ -37,7 +37,7 @@ describe("proxy 守卫", () => {
   });
 
   it("已登录请求放行", async () => {
-    const token = await signSession({ sub: "u1", role: "USER", name: "小明" });
+    const token = await signSession({ sub: "u1", role: "USER" });
     const request = new NextRequest("http://localhost/api/cart", {
       headers: { cookie: `minimall_session=${token}` },
     });

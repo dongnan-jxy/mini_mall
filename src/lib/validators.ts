@@ -4,7 +4,7 @@ import { z } from "zod";
 export const registerSchema = z.object({
   name: z.string().trim().min(1, "请输入姓名").max(30, "姓名最多 30 个字符"),
   email: z.email("邮箱格式不正确"),
-  password: z.string().min(8, "密码至少 8 位").max(72, "密码最多 72 位"),
+  password: z.string().min(6, "密码至少 6 位").max(72, "密码最多 72 位"),
 });
 
 /** 登录校验 */

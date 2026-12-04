@@ -34,6 +34,24 @@ describe("registerSchema", () => {
     assert.equal(result.success, false);
   });
 
+  it("接受 6 位密码", () => {
+    const result = registerSchema.safeParse({
+      name: "小明",
+      email: "a@example.com",
+      password: "123456",
+    });
+    assert.equal(result.success, true);
+  });
+
+  it("拒绝 5 位密码", () => {
+    const result = registerSchema.safeParse({
+      name: "小明",
+      email: "a@example.com",
+      password: "12345",
+    });
+    assert.equal(result.success, false);
+  });
+
   it("拒绝空白姓名", () => {
     const result = registerSchema.safeParse({
       name: "  ",

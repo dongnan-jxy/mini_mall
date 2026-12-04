@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
-import { setSessionCookie } from "@/lib/auth";
+import { hashPassword, setSession } from "@/lib/auth";
 import type { Role } from "@/lib/constants";
 import { prisma } from "@/lib/db";
 import { isUniqueConstraintError } from "@/lib/prisma-errors";
-import { hashPassword, signSession } from "@/lib/session";
 import { registerSchema } from "@/lib/validators";
 
 /** 用户注册：创建账号并自动登录 */
@@ -51,12 +50,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "该邮箱已注册" }, { status: 409 });
   }
 
-  const token = await signSession({
-    sub: user.id,
-    role: user.role as Role,
-    name: user.name,
-  });
-  await setSessionCookie(token);
+  await setSession(user.id, user.role as Role);
 
   return NextResponse.json({ user }, { status: 201 });
 }

@@ -24,26 +24,23 @@ describe("密码哈希", () => {
 });
 
 describe("会话 JWT", () => {
-  it("签发后可验证并还原载荷", async () => {
-    const token = await signSession({ sub: "u1", role: "USER", name: "小明" });
+  it("签发后可验证并还原载荷（不含姓名）", async () => {
+    const token = await signSession({ sub: "u1", role: "USER" });
     const payload = await verifySession(token);
 
     assert.equal(payload?.sub, "u1");
     assert.equal(payload?.role, "USER");
-    assert.equal(payload?.name, "小明");
+    assert.equal("name" in (payload ?? {}), false);
   });
 
   it("篡改后的 token 无效", async () => {
-    const token = await signSession({ sub: "u1", role: "USER", name: "小明" });
+    const token = await signSession({ sub: "u1", role: "USER" });
     const tampered = `${token.slice(0, -2)}xx`;
     assert.equal(await verifySession(tampered), null);
   });
 
   it("过期 token 无效", async () => {
-    const token = await signSession(
-      { sub: "u1", role: "USER", name: "小明" },
-      "-1s",
-    );
+    const token = await signSession({ sub: "u1", role: "USER" }, "-1s");
     assert.equal(await verifySession(token), null);
   });
 });
