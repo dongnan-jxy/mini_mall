@@ -1,36 +1,138 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Mini Mall
 
-## Getting Started
+一个覆盖「浏览商品 → 加购 → 下单 → 模拟支付 → 会员升级 → 后台管理」完整链路的全栈微型电商示例。
 
-First, run the development server:
+![Next.js](https://img.shields.io/badge/Next.js-16.5-000000?logo=nextdotjs&logoColor=white)
+![React](https://img.shields.io/badge/React-19.3-61DAFB?logo=react&logoColor=000)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white)
+![Prisma](https://img.shields.io/badge/Prisma-5.22-2D3748?logo=prisma&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-3-003B57?logo=sqlite&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4.3-06B6D4?logo=tailwindcss&logoColor=white)
+![License](https://img.shields.io/badge/license-MIT-blue)
+
+## English Summary
+
+Mini Mall is a full-stack e-commerce demo built with Next.js 16 (App Router), React 19, TypeScript, Prisma 5, SQLite, and Tailwind CSS 4. It includes JWT cookie authentication, a shopping cart, transactional order creation and mock payment, tiered membership discounts with immutable order snapshots, and an admin dashboard for products, categories, and order status. The logic layer is covered by 114 automated tests using Node's built-in test runner.
+
+## 项目亮点
+
+- **完整购物链路**：商品搜索 / 分类 / 分页 → 详情 → 购物车 → 下单 → 模拟支付 → 订单状态流转。
+- **心悦会员体系**：累计实付自动升级，折扣在下单时快照到订单；退款重算允许降级。
+- **事务与并发**：下单、扣库存、支付升级、退款都在 `prisma.$transaction` 内完成，库存不足整体回滚。
+- **服务端安全**：JWT `httpOnly` Cookie、数据库角色二次校验、zod 入参校验、服务端重算价格 / 折扣、登录限流、安全响应头。
+- **可验证**：20 个测试文件、114 个用例覆盖金额、会员、购物车、订单事务、认证、限流与路由守卫。
+
+## 功能特性
+
+| 模块 | 能力 |
+|---|---|
+| 商品 | 列表、详情、关键字搜索、分类筛选、分页 |
+| 认证 | 注册、登录、登出、当前用户；bcrypt + JWT httpOnly Cookie |
+| 购物车 | 加购、改数量、删除；库存上限与归属校验；Header 徽标 |
+| 订单 | 从购物车下单、订单列表 / 详情、模拟支付、取消待付款订单 |
+| 会员 | 累计实付升级、订单折扣快照、后台退款重算等级 |
+| 后台 | 商品 / 分类 CRUD、全部订单与状态流转（ADMIN 角色校验） |
+| 安全 | 登录 / 注册限流、服务端 RBAC、安全响应头、订单归属校验 |
+
+## 技术栈
+
+| 依赖 | 版本 | 用途 |
+|---|---|---|
+| Next.js | 16.5.0 | App Router、Turbopack、`proxy.ts` 路由守卫 |
+| React / React DOM | 19.3.1 | UI |
+| TypeScript | 5.9.3 | 严格模式 |
+| Prisma / @prisma/client | 5.22.0 | ORM + SQLite |
+| SQLite | 文件 `prisma/dev.db` | 本地数据库 |
+| TailwindCSS | 4.3.5 | CSS-first 主题 |
+| zod | 4.6.7 | 输入校验 |
+| jose | 6.2.19 | HS256 JWT |
+| bcryptjs | 3.0.3 | 密码哈希 |
+| Node.js | ≥ 20.9（推荐 22 LTS） | 运行环境 |
+
+## 快速开始
 
 ```bash
+git clone https://github.com/dongnan-jxy/mini_mall.git
+cd mini_mall
+npm install
+
+cp .env.example .env
+# 生成 AUTH_SECRET 并填入 .env
+node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"
+
+npm run db:migrate
+npm run db:seed
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+打开 <http://localhost:3000>。
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+> Node 22 LTS 是推荐版本；本机 Node 26 也可运行，但 Prisma 5 的官方支持矩阵为 18 / 20 / 22。
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### Windows 备注
 
-## Learn More
+如果 `npm run <script>` 提示找不到 `node`，可直接调用本地二进制：
 
-To learn more about Next.js, take a look at the following resources:
+```bash
+node node_modules/next/dist/bin/next dev
+node --import tsx --test "src/**/*.test.ts"
+node node_modules/eslint/bin/eslint.js .
+node node_modules/typescript/bin/tsc --noEmit
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## 演示账号
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| 角色 | 邮箱 | 密码 | 说明 |
+|---|---|---|---|
+| 管理员 | `admin@minimall.local` | `Admin123456` | 可访问 `/admin` |
+| 演示会员 | `member@minimall.local` | `Member123456` | 心悦 1 级，累计实付 ¥79,000；支付一笔订单可升级 |
 
-## Deploy on Vercel
+> 以上账号由 `prisma/seed.ts` 创建，**仅用于本地开发 / 演示**。
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## 核心设计
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- **读写分离**：Server Component 直接经 Prisma 读取列表 / 详情 / 订单；写操作走 REST Route Handlers，客户端 `router.refresh()` 同步服务端数据。
+- **认证与授权**：`jose` 签发 HS256 JWT（7 天）写入 `httpOnly` Cookie；`src/proxy.ts` 做登录拦截；管理员角色在 layout 与后台 API 查询数据库二次校验，不信任 JWT 中的角色。
+- **订单事务**：下单时读取当前会员等级计算折扣并快照；创建订单、扣库存、清空购物车在同一事务内完成。
+- **金额精度**：全部使用整数分；折扣率为万分比整数，避免浮点误差。
+- **限流**：登录按来源与账号双维度、注册按来源限流；默认不信任可伪造的 `X-Forwarded-For`（见 `TRUSTED_PROXY_HOPS`）。
+- **安全响应头**：`next.config.ts` 统一设置 `X-Content-Type-Options`、`X-Frame-Options`、`Referrer-Policy`、`Permissions-Policy`、CSP `frame-ancestors`，生产环境附加 HSTS。
+
+更多设计细节见 [docs/architecture.md](docs/architecture.md)。
+
+## 测试与验证
+
+```bash
+npm test        # 114 个用例，Node 内置 test runner
+npm run lint
+npm run typecheck
+npm run build
+```
+
+测试覆盖：金额与会员等级、购物车合并与库存、下单 / 支付 / 取消事务、订单归属、JWT 会话、限流、输入校验、路由守卫与开放重定向防护。
+
+## 项目结构
+
+```text
+mini_mall/
+├─ prisma/                 # schema、migrations、seed
+├─ public/images/products/ # 本地商品占位图
+├─ src/
+│  ├─ proxy.ts             # Next 16 路由守卫
+│  ├─ app/                 # 页面 + REST Route Handlers
+│  ├─ components/          # shop / cart / orders / admin / auth
+│  └─ lib/                 # db、auth、orders、cart、validators、rate-limit...
+└─ docs/
+   └─ architecture.md
+```
+
+## Roadmap
+
+- [ ] 结算页（收货地址填写）与地址校验
+- [ ] 切换 PostgreSQL / Turso，支持多实例部署
+- [ ] 接入真实支付渠道
+- [ ] 会员权益页与升级进度展示
+
+## License
+
+[MIT](LICENSE) © 2026 dongnan
