@@ -142,3 +142,9 @@ export const REGISTER_RATE_LIMIT: RateLimitOptions = {
   limit: 10,
   windowMs: 60 * 60 * 1000,
 };
+
+/** AI 导购：同一用户每分钟最多 10 次，控制 LLM 调用成本 */
+export const ASSISTANT_RATE_LIMIT: RateLimitOptions = {
+  limit: 10,
+  windowMs: 60 * 1000,
+};

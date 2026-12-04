@@ -27,6 +27,13 @@ describe("proxy 守卫", () => {
     assert.equal(response.status, 401);
   });
 
+  it("未登录访问导购 API 返回 401", async () => {
+    const response = await proxy(
+      new NextRequest("http://localhost/api/assistant", { method: "POST" }),
+    );
+    assert.equal(response.status, 401);
+  });
+
   it("未登录访问购物车页面重定向到登录页", async () => {
     const response = await proxy(new NextRequest("http://localhost/cart"));
     assert.equal(response.status, 307);

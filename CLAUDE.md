@@ -10,6 +10,7 @@ Mini Mall 是一个全栈单体微型电商项目，功能范围：
 - 下单与订单管理：模拟支付、取消、状态流转
 - 心悦会员体系：按累计实付金额自动升级，后续订单享受折扣
 - 后台管理：商品 / 分类 CRUD、全部订单与状态管理
+- AI 导购：独立 Python FastAPI Agent，通过 function calling 搜索商品、查库存、看购物车、加购（不提供下单/支付能力）
 
 详细架构设计见 [docs/architecture.md](docs/architecture.md)。修改架构决策时同步更新该文档。
 
@@ -23,6 +24,7 @@ Mini Mall 是一个全栈单体微型电商项目，功能范围：
 - [x] 购物车：查看 / 加购 / 改数量 / 删除，库存与归属校验，Header 徽标
 - [x] 订单：购物车下单（会员折扣快照）、列表、详情、模拟支付、取消
 - [x] 后台管理：商品 / 分类 CRUD、订单状态流转（ADMIN 角色校验）
+- [x] AI 导购 Agent：Python FastAPI + OpenAI 兼容 tool calling、同源入口鉴权限流、前端聊天面板
 - [ ] 结算页（地址填写）
 
 ## 技术栈（版本已锁定）
@@ -39,6 +41,10 @@ Mini Mall 是一个全栈单体微型电商项目，功能范围：
 | jose | 6.2.19 |
 | bcryptjs | 3.0.3 |
 | tsx | 4.23.15（seed 脚本） |
+| Python | 3.13 |
+| FastAPI / uvicorn | 0.135.1 / 0.46.0 |
+| openai（Python SDK） | 2.26.0 |
+| httpx | 0.28.1 |
 
 ## 常用命令
 
@@ -51,9 +57,12 @@ npm run db:generate  # prisma generate
 npm run db:migrate   # prisma migrate dev
 npm run db:seed      # 运行 prisma/seed.ts
 npm run db:studio    # Prisma Studio
+npm run agent:install # 安装 Python Agent 依赖
+npm run agent:dev    # 启动 Agent（127.0.0.1:8000）
+npm run agent:test   # Python 测试（pytest）
 ```
 
-首次启动：复制 `.env.example` 为 `.env` 并填入 `AUTH_SECRET`，然后 `npm run db:migrate && npm run db:seed`。
+首次启动：复制 `.env.example` 为 `.env` 并填入 `AUTH_SECRET`，然后 `npm run db:migrate && npm run db:seed`。AI 导购还需要复制 `agent/.env.example` 为 `agent/.env`，填入 `LLM_API_KEY` 和与根目录一致的 `AGENT_INTERNAL_SECRET`。
 
 ## 架构约定
 
@@ -69,10 +78,14 @@ npm run db:studio    # Prisma Studio
 - **数据访问**：`lib/db.ts` 导出 PrismaClient 单例（`globalThis` 缓存，避免 dev 热重载重复实例）。
 - **校验**：`lib/validators.ts` 用 zod 定义所有输入 schema，API 入口统一校验。
 - **状态管理**：不引入 Redux/Zustand；数据库是购物车的唯一事实来源，客户端操作后刷新服务端数据。
+- **AI 导购**：浏览器只调同源 `/api/assistant`；Next.js 完成登录、按用户限流、64 KB body 上限与 zod 校验，再带 `AGENT_INTERNAL_SECRET` 和 session Cookie 调 Python Agent。Agent 通过现有 REST 接口操作，不直接访问数据库；工具白名单不含下单/支付/改价/退款，工具循环最多 4 轮、8 次调用。
 
 ## 目录规划
 
 ```
+agent/                      # Python FastAPI AI 导购 Agent
+├─ app/                     # config、models、prompts、tools、llm、main
+└─ tests/
 src/
 ├─ proxy.ts                 # 路由守卫（Next 16）
 ├─ app/
@@ -86,7 +99,7 @@ src/
 │  │  ├─ products/ categories/ orders/
 │  └─ api/                  # REST Route Handlers
 ├─ components/
-│  ├─ ui/ shop/ admin/
+│  ├─ ui/ shop/ admin/ assistant/
 └─ lib/
    ├─ db.ts auth.ts session.ts validators.ts
    ├─ money.ts orders.ts cart.ts constants.ts
@@ -138,6 +151,11 @@ SQLite 不支持 Prisma enum，所有状态字段用 `String` + `lib/constants.t
 | `DATABASE_URL` | `file:./dev.db`（相对 `prisma/schema.prisma`） |
 | `AUTH_SECRET` | JWT 签名密钥，32 字节随机 Base64；`node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"` 生成 |
 | `TRUSTED_PROXY_HOPS` | 可信反向代理层数，限流取真实 IP 用；`0`（默认）不信任转发头，部署在可信代理后按实际层数设置 |
+| `AGENT_SERVICE_URL` | Python Agent 地址，默认 `http://127.0.0.1:8000` |
+| `AGENT_INTERNAL_SECRET` | Next.js 与 Agent 的共享密钥，需与 `agent/.env` 一致；不要复用 `AUTH_SECRET` |
+| `AGENT_TIMEOUT_MS` | 调用 Agent 的超时，默认 `60000` |
+
+`agent/.env`（gitignore）另有 `LLM_BASE_URL`、`LLM_API_KEY`、`LLM_MODEL`、`MINI_MALL_BASE_URL`，以及可选的超时/轮数配置。
 
 `.env` 已 gitignore，禁止提交；`.env.example` 提交用于说明。种子账号（仅开发环境）：管理员 `admin@minimall.local / Admin123456`，演示会员 `member@minimall.local / Member123456`。
 
@@ -148,6 +166,9 @@ SQLite 不支持 Prisma enum，所有状态字段用 `String` + `lib/constants.t
 - Turbopack 下若 Prisma 打包报错，在 `next.config.ts` 添加 `serverExternalPackages: ["@prisma/client", "prisma"]`。
 - SQLite 仅适合本地/单机；部署 Vercel 需换 Turso 或 PostgreSQL。
 - 模拟支付不接入真实支付渠道。
-- 测试使用 Node 内置 runner（`node --import tsx --test`）；涉及数据库的测试使用已播种的 `prisma/dev.db`。
+- 测试使用 Node 内置 runner（`node --import tsx --test`）；涉及数据库的测试使用已播种的 `prisma/dev.db`；Python 测试使用 pytest（`npm run agent:test`）。
+- AI 导购的 Python 服务只监听 `127.0.0.1`，浏览器不直连；生产部署需内网隔离与 HTTPS。
+- 对话内容会发送给配置的 LLM 服务商；前端最多展示 50 条、发送最近 10 条，不落库。
+- Agent 的商品搜索只匹配名称且聚合前 2 页；不提供下单、支付、改价、退款工具。
 
 

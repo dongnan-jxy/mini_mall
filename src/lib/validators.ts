@@ -75,3 +75,34 @@ export const adminCategorySchema = z.object({
 export const adminOrderStatusSchema = z.object({
   status: z.enum(["PENDING", "PAID", "SHIPPED", "COMPLETED", "CANCELLED"]),
 });
+
+/** AI 导购对话校验：只接受 user/assistant，限制条数与总长度 */
+export const assistantChatSchema = z
+  .object({
+    messages: z
+      .array(
+        z.object({
+          role: z.enum(["user", "assistant"]),
+          content: z
+            .string()
+            .trim()
+            .min(1, "消息不能为空")
+            .max(2000, "单条消息最多 2000 个字符"),
+        }),
+      )
+      .min(1, "至少需要一条消息")
+      .max(12, "最多保留 12 条消息"),
+  })
+  .refine((value) => value.messages.at(-1)?.role === "user", {
+    message: "最后一条消息必须来自用户",
+    path: ["messages"],
+  })
+  .refine(
+    (value) =>
+      value.messages.reduce((sum, message) => sum + message.content.length, 0) <=
+      12_000,
+    {
+      message: "消息总长度超过限制",
+      path: ["messages"],
+    },
+  );

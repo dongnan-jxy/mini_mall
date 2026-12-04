@@ -2,7 +2,7 @@
   "name": "mini_mall",
   "version": "1.0.0",
   "private": true,
-  "description": "全栈微型电商示例：Next.js 16 + React 19 + TypeScript + Prisma + SQLite，包含 JWT 鉴权、购物车、订单、心悦会员折扣与后台管理。",
+  "description": "全栈微型电商示例：Next.js 16 + React 19 + TypeScript + Prisma + SQLite，包含 JWT 鉴权、购物车、订单、心悦会员折扣、后台管理与 Python AI 导购 Agent。",
   "keywords": [
     "nextjs",
     "react",
@@ -13,7 +13,13 @@
     "ecommerce",
     "full-stack",
     "jwt",
-    "zod"
+    "zod",
+    "python",
+    "fastapi",
+    "ai",
+    "agent",
+    "llm",
+    "function-calling"
   ],
   "homepage": "https://github.com/dongnan-jxy/mini_mall#readme",
   "repository": {
@@ -39,7 +45,10 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:seed": "prisma db seed",
-    "db:studio": "prisma studio"
+    "db:studio": "prisma studio",
+    "agent:install": "python -m pip install -r agent/requirements-dev.txt",
+    "agent:dev": "python -m uvicorn app.main:app --app-dir agent --reload --reload-dir agent --host 127.0.0.1 --port 8000",
+    "agent:test": "python -m pytest -c agent/pytest.ini agent/tests -q"
   },
   "prisma": {
     "seed": "node --import tsx prisma/seed.ts"

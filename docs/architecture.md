@@ -10,8 +10,9 @@ Mini Mall 是一个全栈单体微型电商示例，覆盖从商品浏览到下�
 - 从购物车下单、订单列表 / 详情、模拟支付、取消
 - 心悦会员体系：按累计实付自动升级，后续订单享受折扣
 - 后台管理：商品 / 分类 CRUD、全部订单与状态流转
+- AI 导购：独立 Python FastAPI Agent，通过 function calling 搜索商品、查库存、看购物车、加购
 
-技术栈：**Next.js 16 + TypeScript + Prisma 5 + SQLite + TailwindCSS 4**。
+技术栈：**Next.js 16 + TypeScript + Prisma 5 + SQLite + TailwindCSS 4**，AI 导购使用 **Python 3.13 + FastAPI + OpenAI 兼容接口**。
 
 ## 二、技术栈与版本
 
@@ -27,6 +28,11 @@ Mini Mall 是一个全栈单体微型电商示例，覆盖从商品浏览到下�
 | jose | 6.2.19 | HS256 JWT 签发 / 验证 |
 | bcryptjs | 3.0.3 | 密码哈希 |
 | tsx | 4.23.15 | 运行 seed 脚本与 Node 测试 |
+| Python | 3.13 | Agent 服务 |
+| fastapi / uvicorn | 0.135.1 / 0.46.0 | Agent HTTP 服务 |
+| openai（Python SDK） | 2.26.0 | OpenAI 兼容接口 + tool calling |
+| httpx | 0.28.1 | Agent 复用 Mini Mall REST 接口 |
+| python-dotenv | 1.2.1 | 读取 `agent/.env` |
 
 ## 三、架构总览
 
@@ -37,7 +43,11 @@ Browser
   └─ Next.js App Router
        ├─ Server Components ──► Prisma ──► SQLite (prisma/dev.db)   # 读：列表 / 详情 / 订单
        ├─ Route Handlers (REST) ──► Prisma                           # 写：购物车 / 下单 / 后台
+       ├─ /api/assistant ──► Python FastAPI Agent                   # AI 导购
        └─ proxy.ts ── JWT 校验 ──► 页面重定向 / API 401
+
+Python Agent ──► OpenAI 兼容 LLM（tool calling）
+             └─► 现有 REST 接口（Cookie 透传）──► Next.js ──► Prisma
 ```
 
 关键决策：
@@ -48,6 +58,7 @@ Browser
 4. **数据访问**：`lib/db.ts` 导出 PrismaClient 单例（`globalThis` 缓存），避免开发热重载重复实例。
 5. **金额**：数据库统一存整数分（`Int`）；`lib/money.ts` 负责元 / 分转换与 `¥` 格式化；折扣率用万分比整数参与运算，避免浮点误差。
 6. **状态管理**：不引入 Redux / Zustand；数据库是购物车的唯一事实来源。
+7. **AI 导购**：独立 Python 服务，不直接访问数据库；Next.js 同源入口负责登录、限流、请求体上限与 zod 校验，再带内部共享密钥和 session Cookie 调用 Agent。Agent 用 function calling 调用工具，工具再通过现有 REST 接口完成查询与加购。
 
 ## 四、数据模型
 
@@ -98,6 +109,7 @@ SQLite 不支持 Prisma enum，状态字段使用 `String` + `lib/constants.ts` 
 | 后台 | `GET/POST /api/admin/products`、`GET/PUT/DELETE /api/admin/products/[id]` | 商品 CRUD |
 | 后台 | `GET/POST /api/admin/categories`、`DELETE /api/admin/categories/[id]` | 分类 CRUD（有商品时删除返回 409） |
 | 后台 | `GET /api/admin/orders`、`PUT /api/admin/orders/[id]` | 全部订单 + 状态流转 |
+| AI 导购 | `POST /api/assistant` | 登录 + 按用户限流 + zod + 64 KB body 上限，转发 Python Agent |
 
 错误码约定：400 参数校验失败、401 未登录、403 无权限、404 不存在、409 冲突（库存不足 / 分类下仍有商品 / 状态不允许）。
 
@@ -137,6 +149,9 @@ mini_mall/
 │  ├─ migrations/
 │  └─ seed.ts
 ├─ public/images/products/        # 本地 SVG 占位图
+├─ agent/                         # Python FastAPI AI 导购 Agent
+│  ├─ app/                        # config、models、prompts、tools、llm、main
+│  └─ tests/
 ├─ src/
 │  ├─ proxy.ts                    # Next 16 路由守卫
 │  ├─ app/
@@ -146,22 +161,57 @@ mini_mall/
 │  │  ├─ orders/                  # 订单列表 / 详情
 │  │  ├─ login/ register/         # 认证页
 │  │  ├─ admin/                   # 后台（layout 校验角色）
-│  │  └─ api/                     # REST Route Handlers
-│  ├─ components/                 # shop / cart / orders / admin / auth
+│  │  └─ api/                     # REST Route Handlers（含 /api/assistant）
+│  ├─ components/                 # shop / cart / orders / admin / auth / assistant
 │  └─ lib/
 │     ├─ db.ts auth.ts validators.ts
 │     ├─ money.ts orders.ts cart.ts constants.ts
 │     ├─ rate-limit.ts safe-redirect.ts session.ts
+│     ├─ assistant.ts
 │     └─ ...
 └─ docs/
    └─ architecture.md
 ```
 
-## 十、验证与已知限制
+## 十、AI 导购 Agent
+
+```text
+Browser
+  └─ POST /api/assistant（同源，自动带 session cookie）
+       └─ Next.js Route Handler
+            登录校验 → 按用户限流 → 64 KB 上限 → zod 校验
+            → POST {AGENT_SERVICE_URL}/chat
+                 X-Internal-Token + 仅 session cookie
+                 └─ Python FastAPI Agent
+                      ├─ GET /api/auth/me       识别用户与会员等级
+                      ├─ GET /api/categories
+                      ├─ GET /api/products
+                      ├─ GET /api/products/{id}
+                      ├─ GET /api/cart
+                      └─ POST /api/cart
+                 └─ OpenAI 兼容 LLM（tool calling，最多 4 轮）
+       └─ { reply, products, toolCalls, cartChanged }
+```
+
+关键约束：
+
+- Agent 只监听 `127.0.0.1`，Next.js 用独立 `AGENT_INTERNAL_SECRET` 调用；不复用 `AUTH_SECRET`。
+- Next.js 只透传 `minimall_session`，不转发浏览器其它 Cookie；Python 再用该 Cookie 调现有接口。
+- 工具参数由 Pydantic 校验：商品 ID 匹配 `^[A-Za-z0-9_-]{1,64}$` 并 `quote`，分类 slug 匹配 `^[a-z0-9-]{1,50}$`，查询参数交给 httpx 编码。
+- 工具白名单：`list_categories`、`search_products`、`get_product_detail`、`get_cart`、`add_to_cart`；没有下单、支付、改价、退款、删除购物车。
+- 工具循环最多 4 轮、8 次调用；达到上限后以 `tool_choice="none"` 收尾；每个 `tool_call_id` 都必须有 tool 消息。
+- 总预算 50s、单次 LLM 20s、单次工具 5s；超时返回 504，LLM/上游异常返回 502。
+- 最终展示的 `products` 只来自工具结果，`reply` 按纯文本渲染；不把 LLM 输出当链接或 HTML。
+- 对话历史由浏览器保存：最多展示 50 条，发送时取最近 10 条；服务端无状态，不新增 Prisma 表。
+
+环境变量（`agent/.env`）：`LLM_BASE_URL`、`LLM_API_KEY`、`LLM_MODEL`、`MINI_MALL_BASE_URL`、`AGENT_INTERNAL_SECRET`，以及可选的超时/轮数配置。根目录 `.env` 需要 `AGENT_SERVICE_URL`、`AGENT_INTERNAL_SECRET`、`AGENT_TIMEOUT_MS`。
+
+## 十一、验证与已知限制
 
 验证：
 
-- `npm test`：Node 内置 runner，覆盖金额、会员、购物车、订单事务、认证、限流、校验与页面守卫。
+- `npm test`：Node 内置 runner，141 个用例，覆盖金额、会员、购物车、订单事务、认证、限流、校验、页面守卫与 Agent 客户端。
+- `npm run agent:test`：pytest，43 个用例，覆盖工具参数校验、路径注入、分页聚合、tool-call 循环、最大轮数与超时。
 - `npm run lint` / `npm run typecheck` / `npm run build`。
 
 已知限制：
@@ -171,3 +221,5 @@ mini_mall/
 - JWT 无状态，登出仅清 Cookie，没有服务端即时吊销。
 - 限流为进程内内存实现，多实例部署需换 Redis 等共享存储。
 - 结算页（地址填写）尚未实现，当前从购物车直接下单，订单 `address` 为空。
+- AI 导购为非流式响应，对话历史只存在浏览器，不落库；商品搜索只匹配名称且聚合前 2 页。
+- Agent 对话会发送给配置的 LLM 服务商；服务仅监听本机，生产部署需内网隔离与 HTTPS。
