@@ -16,8 +16,12 @@ Mini Mall 是一个全栈单体微型电商项目，功能范围：
 ## 当前进度
 
 - [x] Next.js 16 脚手架、依赖安装、生产构建通过
-- [ ] Prisma schema 与数据库
-- [ ] 认证 / 商品 / 购物车 / 订单 / 会员 / 后台
+- [x] TypeScript 严格模式、TailwindCSS 4 主题、Prisma 5 配置
+- [x] Prisma Schema、初始迁移与种子数据（4 个分类 / 12 个商品 / 管理员与演示会员）
+- [x] 商品模块：公开 API、首页（搜索/分类/分页）、详情页
+- [x] 最小认证：注册 / 登录 / 登出 / me，JWT httpOnly Cookie，proxy 守卫
+- [x] 购物车：查看 / 加购 / 改数量 / 删除，库存与归属校验，Header 徽标
+- [ ] 结算 / 订单 / 会员折扣 / 后台管理
 - 实施顺序见 `docs/architecture.md` 第六节。
 
 ## 技术栈（版本已锁定）
@@ -41,6 +45,7 @@ Mini Mall 是一个全栈单体微型电商项目，功能范围：
 npm run dev          # 开发服务器（Turbopack）
 npm run build        # 生产构建 + TypeScript 检查（功能完成后必须通过）
 npm run lint         # ESLint
+npm test             # 逻辑层单元/集成测试（Node 内置 runner）
 npm run db:generate  # prisma generate
 npm run db:migrate   # prisma migrate dev
 npm run db:seed      # 运行 prisma/seed.ts
@@ -137,6 +142,7 @@ SQLite 不支持 Prisma enum，所有状态字段用 `String` + `lib/constants.t
 - Turbopack 下若 Prisma 打包报错，在 `next.config.ts` 添加 `serverExternalPackages: ["@prisma/client", "prisma"]`。
 - SQLite 仅适合本地/单机；部署 Vercel 需换 Turso 或 PostgreSQL。
 - 模拟支付不接入真实支付渠道。
+- 测试使用 Node 内置 runner（`node --import tsx --test`）：Vitest 5/4 在本机 Node 26 + Windows 下无法启动；涉及数据库的测试使用已播种的 `prisma/dev.db`。
 
 <!-- superpowers-zh:begin (do not edit between these markers) -->
 # Superpowers-ZH 中文增强版

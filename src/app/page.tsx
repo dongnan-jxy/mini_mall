@@ -1,69 +1,82 @@
-import Image from "next/image";
+import CategoryTabs from "@/components/shop/CategoryTabs";
+import Pagination from "@/components/shop/Pagination";
+import ProductCard from "@/components/shop/ProductCard";
+import { listCategoriesWithCount, listProducts } from "@/lib/products";
 
-export default function Home() {
+/** 首页：商品网格 + 搜索 + 分类筛选 + 分页 */
+export default async function HomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{
+    search?: string;
+    category?: string;
+    page?: string;
+  }>;
+}) {
+  const params = await searchParams;
+  const [result, categories] = await Promise.all([
+    listProducts(params),
+    listCategoriesWithCount(),
+  ]);
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+    <div className="mx-auto w-full max-w-6xl px-4 py-8">
+      <section className="mb-8">
+        <h1 className="text-2xl font-bold">发现好物</h1>
+        <p className="mt-1 text-sm text-zinc-500">
+          精选商品，轻松购物
+        </p>
+
+        <form action="/" method="get" className="mt-4 flex max-w-xl gap-2">
+          <input
+            type="search"
+            name="search"
+            defaultValue={params.search ?? ""}
+            placeholder="搜索商品名称"
+            className="h-11 flex-1 rounded-xl border border-zinc-300 bg-white px-4 text-sm outline-none transition focus:border-brand dark:border-zinc-700 dark:bg-zinc-900"
+          />
+          {params.category ? (
+            <input type="hidden" name="category" value={params.category} />
+          ) : null}
+          <button
+            type="submit"
+            className="h-11 rounded-xl bg-brand px-5 text-sm font-medium text-white transition hover:bg-brand-dark"
+          >
+            搜索
+          </button>
+        </form>
+
+        {params.search ? (
+          <p className="mt-3 text-sm text-zinc-500">
+            搜索“{params.search}”的结果
           </p>
+        ) : null}
+      </section>
+
+      <CategoryTabs
+        categories={categories}
+        active={params.category}
+        search={params.search}
+      />
+
+      {result.items.length === 0 ? (
+        <div className="py-24 text-center text-zinc-500">
+          没有找到相关商品
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+      ) : (
+        <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {result.items.map((product) => (
+            <ProductCard key={product.id} product={product} />
+          ))}
         </div>
-      </main>
+      )}
+
+      <Pagination
+        page={result.page}
+        totalPages={result.totalPages}
+        search={params.search}
+        category={params.category}
+      />
     </div>
   );
 }
