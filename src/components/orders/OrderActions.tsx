@@ -54,11 +54,7 @@ export default function OrderActions({
   }
 
   async function cancel() {
-    const message =
-      status === ORDER_STATUS.PENDING
-        ? "确定要取消这个订单吗？"
-        : "该订单已支付，取消后将退款并重新计算会员等级，确定吗？";
-    if (!window.confirm(message)) {
+    if (!window.confirm("确定要取消这个订单吗？")) {
       return;
     }
     await run(
@@ -85,14 +81,20 @@ export default function OrderActions({
           </button>
         ) : null}
 
-        <button
-          type="button"
-          onClick={cancel}
-          disabled={pending}
-          className="rounded-xl border border-zinc-300 px-5 py-2.5 text-sm text-zinc-600 transition hover:border-red-400 hover:text-red-600 disabled:opacity-60 dark:border-zinc-700 dark:text-zinc-300"
-        >
-          取消订单
-        </button>
+        {status === ORDER_STATUS.PENDING ? (
+          <button
+            type="button"
+            onClick={cancel}
+            disabled={pending}
+            className="rounded-xl border border-zinc-300 px-5 py-2.5 text-sm text-zinc-600 transition hover:border-red-400 hover:text-red-600 disabled:opacity-60 dark:border-zinc-700 dark:text-zinc-300"
+          >
+            取消订单
+          </button>
+        ) : (
+          <p className="self-center text-sm text-zinc-500">
+            已支付订单如需取消或退款，请联系管理员。
+          </p>
+        )}
       </div>
 
       {error ? <p className="text-sm text-red-600">{error}</p> : null}

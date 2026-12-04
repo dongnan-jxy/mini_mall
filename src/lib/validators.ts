@@ -49,9 +49,12 @@ export const adminProductSchema = z.object({
     .max(500, "图片地址最多 500 个字符")
     .refine(
       (value) =>
-        value === "" ||
-        value.startsWith("/") ||
-        /^https?:\/\//i.test(value),
+        !/[\u0000-\u001F\u007F]/.test(value) &&
+        (value === "" ||
+          (value.startsWith("/") &&
+            !value.startsWith("//") &&
+            !value.startsWith("/\\")) ||
+          /^https?:\/\//i.test(value)),
       "图片地址必须是站内路径或 http(s) 链接",
     )
     .optional(),

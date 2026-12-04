@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { cancelOrder } from "@/lib/orders";
 
-/** 取消订单：任意未取消状态均可取消，并回补库存 */
+/** 取消订单：仅待付款订单可由用户取消；已支付订单的取消/退款由管理员处理 */
 export async function POST(
   _request: Request,
   { params }: { params: Promise<{ id: string }> },
@@ -25,6 +25,12 @@ export async function POST(
     return NextResponse.json(
       { error: "订单状态已变化，请刷新后重试" },
       { status: 409 },
+    );
+  }
+  if (result === "REQUIRES_ADMIN") {
+    return NextResponse.json(
+      { error: "已支付订单需由管理员取消并退款" },
+      { status: 403 },
     );
   }
 

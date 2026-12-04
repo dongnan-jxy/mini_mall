@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   addCartItemSchema,
+  adminProductSchema,
   registerSchema,
   updateCartItemSchema,
 } from "@/lib/validators";
@@ -83,5 +84,50 @@ describe("updateCartItemSchema", () => {
   it("拒绝数量 100", () => {
     const result = updateCartItemSchema.safeParse({ quantity: 100 });
     assert.equal(result.success, false);
+  });
+});
+
+describe("adminProductSchema.imageUrl", () => {
+  const base = {
+    name: "测试商品",
+    description: "测试描述",
+    price: 100,
+    stock: 1,
+    categoryId: "cat_test",
+  };
+
+  function parseImageUrl(imageUrl: string) {
+    return adminProductSchema.safeParse({ ...base, imageUrl });
+  }
+
+  it("接受站内绝对路径", () => {
+    assert.equal(parseImageUrl("/images/products/a.svg").success, true);
+  });
+
+  it("接受 http(s) 外链", () => {
+    assert.equal(parseImageUrl("https://cdn.example.com/a.png").success, true);
+    assert.equal(parseImageUrl("http://cdn.example.com/a.png").success, true);
+  });
+
+  it("接受空字符串", () => {
+    assert.equal(parseImageUrl("").success, true);
+  });
+
+  it("拒绝协议相对地址", () => {
+    assert.equal(parseImageUrl("//evil.example.com/a.png").success, false);
+  });
+
+  it("拒绝反斜杠变体", () => {
+    assert.equal(parseImageUrl("/\\evil.example.com/a.png").success, false);
+  });
+
+  it("拒绝 javascript 等其它协议", () => {
+    assert.equal(parseImageUrl("javascript:alert(1)").success, false);
+  });
+
+  it("拒绝夹带控制字符的伪站内路径", () => {
+    assert.equal(parseImageUrl("/\t/evil.example.com/a.png").success, false);
+    assert.equal(parseImageUrl("/\n/evil.example.com/a.png").success, false);
+    assert.equal(parseImageUrl("/\u0000/evil.example.com/a.png").success, false);
   });
 });

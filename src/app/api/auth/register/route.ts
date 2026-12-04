@@ -3,10 +3,29 @@ import { hashPassword, setSession } from "@/lib/auth";
 import type { Role } from "@/lib/constants";
 import { prisma } from "@/lib/db";
 import { isUniqueConstraintError } from "@/lib/prisma-errors";
+import {
+  REGISTER_RATE_LIMIT,
+  checkRateLimit,
+  getClientIp,
+} from "@/lib/rate-limit";
 import { registerSchema } from "@/lib/validators";
 
 /** 用户注册：创建账号并自动登录 */
 export async function POST(request: Request) {
+  const rateLimit = checkRateLimit(
+    `register:ip:${getClientIp(request)}`,
+    REGISTER_RATE_LIMIT,
+  );
+  if (!rateLimit.allowed) {
+    return NextResponse.json(
+      { error: "尝试次数过多，请稍后再试" },
+      {
+        status: 429,
+        headers: { "Retry-After": String(rateLimit.retryAfterSeconds) },
+      },
+    );
+  }
+
   const body = await request.json().catch(() => null);
   const parsed = registerSchema.safeParse(body);
 

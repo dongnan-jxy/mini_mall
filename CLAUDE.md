@@ -66,6 +66,7 @@ npm run db:studio    # Prisma Studio
   - `bcryptjs` 哈希密码；`jose` 签发 HS256 JWT（7 天），存 `httpOnly` Cookie（`sameSite=lax`，生产 `secure`）。
   - `src/proxy.ts`（Next 16 中替代 `middleware.ts`）做路由守卫：受保护页面未登录跳 `/login?next=...`，API 返回 401；管理员角色由 `/admin` layout 与后台 API 的数据库校验判断，不依赖 JWT 角色。
   - Route Handler 内用 `lib/auth.ts` 的 `getCurrentUser()` / `requireAdmin()` 二次校验，不信任代理层注入。
+  - 登录/注册接口通过 `lib/rate-limit.ts` 固定窗口限流：登录按来源（30 次/15 分钟）与账号（10 次/15 分钟）双维度限制。默认 `TRUSTED_PROXY_HOPS=0` 不信任 `X-Forwarded-For` / `X-Real-IP`（直连部署下按全局来源计数）；置于可信代理后时配置层数并从转发链右侧取 IP。进程内内存实现，多实例部署需换 Redis 等共享存储。
 - **数据访问**：`lib/db.ts` 导出 PrismaClient 单例（`globalThis` 缓存，避免 dev 热重载重复实例）。
 - **校验**：`lib/validators.ts` 用 zod 定义所有输入 schema，API 入口统一校验。
 - **状态管理**：不引入 Redux/Zustand；数据库是购物车的唯一事实来源，客户端操作后刷新服务端数据。
@@ -115,8 +116,8 @@ SQLite 不支持 Prisma enum，所有状态字段用 `String` + `lib/constants.t
 | 心悦3级（3） | ¥100,000（10000000 分） | 8.5 折（8500） |
 
 - 下单时按用户**当前**等级计算 `originalAmount / discountRate / totalAmount` 并快照到订单；升级不影响历史订单。
-- 支付成功时执行 `markOrderPaid()` 事务：`totalSpent += totalAmount` → 重算 `memberLevel`。模拟支付 API 与后台改状态共用此函数。
-- 取消已支付订单会退款：`totalSpent -= totalAmount`（不低于 0）→ 重算 `memberLevel`，允许降级；取消未支付订单只回补库存。
+- 支付成功时执行 `payOrder()` 事务：`totalSpent += totalAmount` → 重算 `memberLevel`。模拟支付 API 与后台改状态共用此函数。
+- 用户只能取消待付款（PENDING）订单，仅回补库存；已支付订单的取消/退款由后台管理员操作（`cancelOrderAsAdmin()`）：`totalSpent -= totalAmount`（不低于 0）→ 重算 `memberLevel`，允许降级。这样避免普通用户通过「支付升级 → 用折扣下单 → 取消原订单退款」套取会员折扣。
 - 跨越门槛的订单按支付前等级计价；正常支付升级只升不降，退款重算可能降级。
 
 ## 编码约定
@@ -126,6 +127,7 @@ SQLite 不支持 Prisma enum，所有状态字段用 `String` + `lib/constants.t
 - 价格、折扣、角色、订单归属等敏感数据一律服务端重算/校验，不信任客户端传值。
 - API 错误码约定：400 参数校验失败、401 未登录、403 无权限、404 不存在、409 冲突（库存不足 / 分类下仍有商品）。
 - Tailwind 4 为 CSS-first 配置：主题写在 `src/app/globals.css` 的 `@theme` 中，项目没有 `tailwind.config.js`。
+- 安全响应头在 `next.config.ts` 统一配置（`X-Content-Type-Options`、`X-Frame-Options`、`Referrer-Policy`、CSP `frame-ancestors`、生产环境 HSTS）。
 - TypeScript 严格模式，路径别名 `@/*` → `src/*`。
 - 修改 Prisma schema 后必须运行 `npm run db:generate` 与 `npm run db:migrate`。
 
@@ -135,6 +137,7 @@ SQLite 不支持 Prisma enum，所有状态字段用 `String` + `lib/constants.t
 |---|---|
 | `DATABASE_URL` | `file:./dev.db`（相对 `prisma/schema.prisma`） |
 | `AUTH_SECRET` | JWT 签名密钥，32 字节随机 Base64；`node -e "console.log(require('crypto').randomBytes(32).toString('base64'))"` 生成 |
+| `TRUSTED_PROXY_HOPS` | 可信反向代理层数，限流取真实 IP 用；`0`（默认）不信任转发头，部署在可信代理后按实际层数设置 |
 
 `.env` 已 gitignore，禁止提交；`.env.example` 提交用于说明。种子账号（仅开发环境）：管理员 `admin@minimall.local / Admin123456`，演示会员 `member@minimall.local / Member123456`。
 

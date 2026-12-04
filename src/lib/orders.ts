@@ -308,7 +308,8 @@ export type CancelOrderResult =
   | "OK"
   | "NOT_FOUND"
   | "ALREADY_CANCELLED"
-  | "STATUS_CHANGED";
+  | "STATUS_CHANGED"
+  | "REQUIRES_ADMIN";
 
 /** 已计入累计实付的订单状态 */
 const PAID_ORDER_STATUSES: string[] = [
@@ -318,12 +319,16 @@ const PAID_ORDER_STATUSES: string[] = [
 ];
 
 /**
- * 取消订单（任意未取消状态），同一事务内回补库存。
- * 已支付订单同时退款（扣减累计实付）并按新金额重算会员等级，允许降级。
+ * 取消订单核心逻辑（事务）：回补库存；已支付订单在管理员操作时退款
+ * （扣减累计实付）并按新金额重算会员等级，允许降级。
+ *
+ * `allowPaid` 为 false 时仅允许取消待付款订单，防止用户通过
+ * 「支付升级 → 享受折扣下单 → 取消原订单退款」套取会员折扣。
  */
-export async function cancelOrder(
+async function cancelOrderInTransaction(
   userId: string,
   orderId: string,
+  allowPaid: boolean,
 ): Promise<CancelOrderResult> {
   return prisma.$transaction(
     async (tx): Promise<CancelOrderResult> => {
@@ -341,6 +346,9 @@ export async function cancelOrder(
       }
       if (order.status === ORDER_STATUS.CANCELLED) {
         return "ALREADY_CANCELLED";
+      }
+      if (!allowPaid && PAID_ORDER_STATUSES.includes(order.status)) {
+        return "REQUIRES_ADMIN";
       }
 
       // 按读取时的状态做条件更新，保证退款判断与状态变更一致
@@ -382,6 +390,25 @@ export async function cancelOrder(
       return "OK";
     },
   );
+}
+
+/**
+ * 用户取消订单：仅允许取消待付款订单。
+ * 已支付订单的取消/退款由管理员通过 `updateOrderStatusAsAdmin` 处理。
+ */
+export async function cancelOrder(
+  userId: string,
+  orderId: string,
+): Promise<CancelOrderResult> {
+  return cancelOrderInTransaction(userId, orderId, false);
+}
+
+/** 管理员取消订单：允许取消已支付/已发货/已完成订单并退款 */
+export async function cancelOrderAsAdmin(
+  userId: string,
+  orderId: string,
+): Promise<CancelOrderResult> {
+  return cancelOrderInTransaction(userId, orderId, true);
 }
 
 /** 后台订单列表项 */
@@ -471,7 +498,7 @@ export async function updateOrderStatusAsAdmin(
   }
 
   if (nextStatus === ORDER_STATUS.CANCELLED) {
-    const result = await cancelOrder(order.userId, order.id);
+    const result = await cancelOrderAsAdmin(order.userId, order.id);
     return result === "OK" ? "OK" : "INVALID_TRANSITION";
   }
 

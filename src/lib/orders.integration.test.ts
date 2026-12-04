@@ -262,7 +262,81 @@ describe("订单数据库行为", () => {
     assert.equal(await payOrder(userId, created.order.id), "INVALID_STATUS");
   });
 
-  it("取消已支付订单会退款并按累计实付重算等级", async () => {
+  it("用户不能取消已支付订单，退款只能由管理员操作", async () => {
+    await resetCart();
+    await prisma.user.update({
+      where: { id: userId },
+      data: { totalSpent: 0, memberLevel: 0 },
+    });
+    await addItem(productId, 1);
+
+    const created = await createOrderFromCart(userId);
+    assert.equal(created.ok, true);
+    if (!created.ok) {
+      return;
+    }
+
+    assert.equal(await payOrder(userId, created.order.id), "OK");
+
+    // 用户侧取消被拒绝，状态、累计实付与库存均不变
+    assert.equal(
+      await cancelOrder(userId, created.order.id),
+      "REQUIRES_ADMIN",
+    );
+    assert.equal(
+      (await getOrder(userId, created.order.id))?.status,
+      "PAID",
+    );
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { totalSpent: true },
+    });
+    assert.equal(user?.totalSpent, 10_000);
+    const product = await prisma.product.findUnique({
+      where: { id: productId },
+      select: { stock: true },
+    });
+    assert.equal(product?.stock, 9);
+  });
+
+  it("用户不能取消已发货或已完成订单", async () => {
+    await resetCart();
+    await prisma.user.update({
+      where: { id: userId },
+      data: { totalSpent: 0, memberLevel: 0 },
+    });
+    await addItem(productId, 1);
+
+    const created = await createOrderFromCart(userId);
+    assert.equal(created.ok, true);
+    if (!created.ok) {
+      return;
+    }
+
+    assert.equal(
+      await updateOrderStatusAsAdmin(created.order.id, "PAID"),
+      "OK",
+    );
+    assert.equal(
+      await updateOrderStatusAsAdmin(created.order.id, "SHIPPED"),
+      "OK",
+    );
+    assert.equal(
+      await updateOrderStatusAsAdmin(created.order.id, "COMPLETED"),
+      "OK",
+    );
+
+    assert.equal(
+      await cancelOrder(userId, created.order.id),
+      "REQUIRES_ADMIN",
+    );
+    assert.equal(
+      (await getOrder(userId, created.order.id))?.status,
+      "COMPLETED",
+    );
+  });
+
+  it("管理员取消已支付订单会退款并按累计实付重算等级", async () => {
     await resetCart();
     await prisma.user.update({
       where: { id: userId },
@@ -284,7 +358,10 @@ describe("订单数据库行为", () => {
     assert.equal(user?.totalSpent, 805_000);
     assert.equal(user?.memberLevel, 1);
 
-    assert.equal(await cancelOrder(userId, created.order.id), "OK");
+    assert.equal(
+      await updateOrderStatusAsAdmin(created.order.id, "CANCELLED"),
+      "OK",
+    );
     user = await prisma.user.findUnique({
       where: { id: userId },
       select: { totalSpent: true, memberLevel: true },
