@@ -34,8 +34,21 @@ yarn-error.log*
 .env*
 !.env.example
 
-# local claude settings (machine-specific, private)
+# local AI tooling / planning artifacts (machine-specific, never publish)
+.claude/skills/
 .claude/settings.local.json
+.superpowers/
+docs/superpowers/
+AGENTS.md
+
+# logs
+*.log
+
+# IDE / OS
+.idea/
+.vscode/
+Thumbs.db
+Desktop.ini
 
 # local sqlite database files (never commit)
 prisma/*.db

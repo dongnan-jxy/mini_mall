@@ -12,6 +12,10 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Local AI tooling / planning artifacts (never published)
+    ".claude/**",
+    ".superpowers/**",
+    "docs/superpowers/**",
   ]),
 ]);
 

@@ -1,12 +1,39 @@
 {
   "name": "mini_mall",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
+  "description": "全栈微型电商示例：Next.js 16 + React 19 + TypeScript + Prisma + SQLite，包含 JWT 鉴权、购物车、订单、心悦会员折扣与后台管理。",
+  "keywords": [
+    "nextjs",
+    "react",
+    "typescript",
+    "prisma",
+    "sqlite",
+    "tailwindcss",
+    "ecommerce",
+    "full-stack",
+    "jwt",
+    "zod"
+  ],
+  "homepage": "https://github.com/dongnan-jxy/mini_mall#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dongnan-jxy/mini_mall.git"
+  },
+  "bugs": {
+    "url": "https://github.com/dongnan-jxy/mini_mall/issues"
+  },
+  "author": "dongnan (https://github.com/dongnan-jxy)",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.9.0"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test \"src/**/*.test.ts\"",
     "test:watch": "node --import tsx --watch --test \"src/**/*.test.ts\"",
     "db:generate": "prisma generate",
@@ -36,7 +63,6 @@
     "prisma": "5.22.0",
     "tailwindcss": "4.3.5",
     "tsx": "4.23.15",
-    "typescript": "5.9.3",
-    "vitest": "^4.1.12"
+    "typescript": "5.9.3"
   }
 }
