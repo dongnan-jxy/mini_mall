@@ -2,6 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
+import { safeFetch } from "@/lib/client-fetch";
 
 /** 加入购物车按钮：未登录跳转登录页，已登录调用购物车接口 */
 export default function AddToCartButton({
@@ -20,11 +21,19 @@ export default function AddToCartButton({
     setLoading(true);
     setMessage("");
 
-    const response = await fetch("/api/cart", {
+    const result = await safeFetch("/api/cart", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ productId, quantity: 1 }),
     });
+
+    if (!result.ok) {
+      setMessage(result.message);
+      setLoading(false);
+      return;
+    }
+
+    const response = result.response;
 
     if (response.status === 401) {
       router.push(`/login?next=${encodeURIComponent(pathname)}`);

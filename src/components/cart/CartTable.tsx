@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { CartView } from "@/lib/cart";
+import { safeFetch } from "@/lib/client-fetch";
 import { formatPrice } from "@/lib/money";
 
 type CartItem = CartView["items"][number];
@@ -27,11 +28,19 @@ export default function CartTable({
     setPendingId(item.id);
     setError("");
 
-    const response = await fetch(`/api/cart/${item.id}`, {
+    const result = await safeFetch(`/api/cart/${item.id}`, {
       method: "PUT",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ quantity }),
     });
+
+    if (!result.ok) {
+      setError(result.message);
+      setPendingId("");
+      return;
+    }
+
+    const response = result.response;
 
     if (!response.ok) {
       const body = await response.json().catch(() => null);
@@ -48,9 +57,17 @@ export default function CartTable({
     setPendingId(item.id);
     setError("");
 
-    const response = await fetch(`/api/cart/${item.id}`, {
+    const result = await safeFetch(`/api/cart/${item.id}`, {
       method: "DELETE",
     });
+
+    if (!result.ok) {
+      setError(result.message);
+      setPendingId("");
+      return;
+    }
+
+    const response = result.response;
 
     if (!response.ok) {
       const body = await response.json().catch(() => null);
@@ -67,7 +84,15 @@ export default function CartTable({
     setSubmitting(true);
     setError("");
 
-    const response = await fetch("/api/orders", { method: "POST" });
+    const result = await safeFetch("/api/orders", { method: "POST" });
+
+    if (!result.ok) {
+      setError(result.message);
+      setSubmitting(false);
+      return;
+    }
+
+    const response = result.response;
 
     if (response.status === 401) {
       router.push("/login?next=/cart");

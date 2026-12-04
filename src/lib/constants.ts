@@ -5,6 +5,12 @@
 /** 商品列表每页条数 */
 export const PAGE_SIZE = 9;
 
+/** 后台列表每页条数 */
+export const ADMIN_PAGE_SIZE = 10;
+
+/** 后台商品列表每页条数（按分类查看时最多 5 条） */
+export const ADMIN_PRODUCT_PAGE_SIZE = 5;
+
 /** 登录会话 Cookie 名称 */
 export const SESSION_COOKIE = "minimall_session";
 
@@ -24,6 +30,17 @@ export const ORDER_STATUS = {
   CANCELLED: "CANCELLED",
 } as const;
 export type OrderStatus = (typeof ORDER_STATUS)[keyof typeof ORDER_STATUS];
+
+/** 判断字符串是否为合法订单状态 */
+export function isOrderStatus(value: string | undefined): value is OrderStatus {
+  return (
+    value === ORDER_STATUS.PENDING ||
+    value === ORDER_STATUS.PAID ||
+    value === ORDER_STATUS.SHIPPED ||
+    value === ORDER_STATUS.COMPLETED ||
+    value === ORDER_STATUS.CANCELLED
+  );
+}
 
 /**
  * 心悦会员等级配置：

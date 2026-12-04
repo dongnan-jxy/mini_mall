@@ -2,6 +2,7 @@ import Link from "next/link";
 import LogoutButton from "@/components/shop/LogoutButton";
 import { getCurrentUser } from "@/lib/auth";
 import { getCart } from "@/lib/cart";
+import { ROLE } from "@/lib/constants";
 
 /** 全站头部：登录状态与购物车数量 */
 export default async function Header() {
@@ -30,6 +31,14 @@ export default async function Header() {
 
           {user ? (
             <>
+              {user.role === ROLE.ADMIN ? (
+                <Link
+                  href="/admin"
+                  className="text-zinc-600 transition hover:text-brand dark:text-zinc-300"
+                >
+                  后台管理
+                </Link>
+              ) : null}
               <span className="text-zinc-600 dark:text-zinc-300">
                 {user.name}
               </span>

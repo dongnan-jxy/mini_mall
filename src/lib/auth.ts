@@ -1,5 +1,10 @@
 import { cookies } from "next/headers";
-import { SESSION_COOKIE, SESSION_MAX_AGE, type Role } from "@/lib/constants";
+import {
+  ROLE,
+  SESSION_COOKIE,
+  SESSION_MAX_AGE,
+  type Role,
+} from "@/lib/constants";
 import { prisma } from "@/lib/db";
 import { signSession, verifySession } from "@/lib/session";
 
@@ -75,6 +80,23 @@ export async function getCurrentUser(): Promise<PublicUser | null> {
   }
 
   return { ...user, role: user.role as Role };
+}
+
+/** 管理员鉴权结果 */
+export type AdminAuthResult =
+  | { ok: true; user: PublicUser }
+  | { ok: false; reason: "UNAUTHORIZED" | "FORBIDDEN" };
+
+/** 后台页面与接口的管理员二次校验（以数据库角色为准） */
+export async function requireAdmin(): Promise<AdminAuthResult> {
+  const user = await getCurrentUser();
+  if (!user) {
+    return { ok: false, reason: "UNAUTHORIZED" };
+  }
+  if (user.role !== ROLE.ADMIN) {
+    return { ok: false, reason: "FORBIDDEN" };
+  }
+  return { ok: true, user };
 }
 
 /** 清除登录会话 Cookie */

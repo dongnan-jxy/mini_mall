@@ -23,3 +23,52 @@ export const addCartItemSchema = z.object({
 export const updateCartItemSchema = z.object({
   quantity: z.number().int().min(0).max(99),
 });
+
+/** 后台商品创建/更新校验（价格单位为分） */
+export const adminProductSchema = z.object({
+  name: z.string().trim().min(1, "请输入商品名称").max(80, "名称最多 80 个字符"),
+  description: z
+    .string()
+    .trim()
+    .min(1, "请输入商品描述")
+    .max(1000, "描述最多 1000 个字符"),
+  price: z
+    .number()
+    .int()
+    .min(0, "价格不能为负数")
+    .max(2_147_483_647, "价格过大"),
+  stock: z
+    .number()
+    .int()
+    .min(0, "库存不能为负数")
+    .max(2_147_483_647, "库存过大"),
+  categoryId: z.string().min(1, "请选择分类"),
+  imageUrl: z
+    .string()
+    .trim()
+    .max(500, "图片地址最多 500 个字符")
+    .refine(
+      (value) =>
+        value === "" ||
+        value.startsWith("/") ||
+        /^https?:\/\//i.test(value),
+      "图片地址必须是站内路径或 http(s) 链接",
+    )
+    .optional(),
+});
+
+/** 后台分类创建校验 */
+export const adminCategorySchema = z.object({
+  name: z.string().trim().min(1, "请输入分类名称").max(30, "名称最多 30 个字符"),
+  slug: z
+    .string()
+    .trim()
+    .min(1, "请输入 slug")
+    .max(50, "slug 最多 50 个字符")
+    .regex(/^[a-z0-9-]+$/, "slug 只能包含小写字母、数字和连字符"),
+});
+
+/** 后台订单状态更新校验 */
+export const adminOrderStatusSchema = z.object({
+  status: z.enum(["PENDING", "PAID", "SHIPPED", "COMPLETED", "CANCELLED"]),
+});

@@ -22,7 +22,8 @@ Mini Mall 是一个全栈单体微型电商项目，功能范围：
 - [x] 最小认证：注册 / 登录 / 登出 / me，JWT httpOnly Cookie，proxy 守卫
 - [x] 购物车：查看 / 加购 / 改数量 / 删除，库存与归属校验，Header 徽标
 - [x] 订单：购物车下单（会员折扣快照）、列表、详情、模拟支付、取消
-- [ ] 结算页（地址填写）/ 后台管理
+- [x] 后台管理：商品 / 分类 CRUD、订单状态流转（ADMIN 角色校验）
+- [ ] 结算页（地址填写）
 - 实施顺序见 `docs/architecture.md` 第六节。
 
 ## 技术栈（版本已锁定）
@@ -63,8 +64,8 @@ npm run db:studio    # Prisma Studio
   - 写：Route Handlers（`src/app/api/**/route.ts`）提供 REST 接口，Client Component `fetch` 后 `router.refresh()` 刷新服务端数据。
 - **认证**：
   - `bcryptjs` 哈希密码；`jose` 签发 HS256 JWT（7 天），存 `httpOnly` Cookie（`sameSite=lax`，生产 `secure`）。
-  - `src/proxy.ts`（Next 16 中替代 `middleware.ts`）做路由守卫：页面未登录跳 `/login?next=...`，API 返回 401，`/admin` 与 `/api/admin/*` 校验管理员角色。
-  - Route Handler 内用 `lib/auth.ts` 的 `requireUser()` / `requireAdmin()` 二次校验，不信任代理层注入。
+  - `src/proxy.ts`（Next 16 中替代 `middleware.ts`）做路由守卫：受保护页面未登录跳 `/login?next=...`，API 返回 401；管理员角色由 `/admin` layout 与后台 API 的数据库校验判断，不依赖 JWT 角色。
+  - Route Handler 内用 `lib/auth.ts` 的 `getCurrentUser()` / `requireAdmin()` 二次校验，不信任代理层注入。
 - **数据访问**：`lib/db.ts` 导出 PrismaClient 单例（`globalThis` 缓存，避免 dev 热重载重复实例）。
 - **校验**：`lib/validators.ts` 用 zod 定义所有输入 schema，API 入口统一校验。
 - **状态管理**：不引入 Redux/Zustand；数据库是购物车的唯一事实来源，客户端操作后刷新服务端数据。

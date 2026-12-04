@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { FormEvent } from "react";
+import { safeFetch } from "@/lib/client-fetch";
 import { sanitizeNextPath } from "@/lib/safe-redirect";
 
 /** 登录 / 注册共用表单 */
@@ -32,11 +33,19 @@ export default function AuthForm({
       ? { name, email, password }
       : { email, password };
 
-    const response = await fetch(endpoint, {
+    const result = await safeFetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
+
+    if (!result.ok) {
+      setError(result.message);
+      setLoading(false);
+      return;
+    }
+
+    const response = result.response;
 
     if (!response.ok) {
       const body = await response.json().catch(() => null);

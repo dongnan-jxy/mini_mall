@@ -7,6 +7,7 @@ import {
   getOrder,
   listOrders,
   payOrder,
+  updateOrderStatusAsAdmin,
 } from "@/lib/orders";
 
 let userId = "";
@@ -300,6 +301,54 @@ describe("订单数据库行为", () => {
       select: { stock: true },
     });
     assert.equal(product?.stock, 10);
+  });
+
+  it("后台状态流转：支付、发货、完成、取消", async () => {
+    await resetCart();
+    await prisma.user.update({
+      where: { id: userId },
+      data: { totalSpent: 0, memberLevel: 0 },
+    });
+    await addItem(productId, 1);
+
+    const created = await createOrderFromCart(userId);
+    assert.equal(created.ok, true);
+    if (!created.ok) {
+      return;
+    }
+
+    assert.equal(
+      await updateOrderStatusAsAdmin(created.order.id, "PAID"),
+      "OK",
+    );
+    assert.equal(
+      await updateOrderStatusAsAdmin(created.order.id, "SHIPPED"),
+      "OK",
+    );
+    assert.equal(
+      await updateOrderStatusAsAdmin(created.order.id, "COMPLETED"),
+      "OK",
+    );
+    assert.equal(
+      await updateOrderStatusAsAdmin(created.order.id, "PENDING"),
+      "INVALID_TRANSITION",
+    );
+    assert.equal(
+      await updateOrderStatusAsAdmin(created.order.id, "CANCELLED"),
+      "OK",
+    );
+
+    assert.equal(
+      (await getOrder(userId, created.order.id))?.status,
+      "CANCELLED",
+    );
+
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { totalSpent: true, memberLevel: true },
+    });
+    assert.equal(user?.totalSpent, 0);
+    assert.equal(user?.memberLevel, 0);
   });
 
   it("不能查看、支付或取消他人订单", async () => {

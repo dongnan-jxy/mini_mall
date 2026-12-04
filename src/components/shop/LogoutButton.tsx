@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { safeFetch } from "@/lib/client-fetch";
 
 /** 退出登录按钮 */
 export default function LogoutButton() {
@@ -10,7 +11,13 @@ export default function LogoutButton() {
 
   async function handleLogout() {
     setLoading(true);
-    await fetch("/api/auth/logout", { method: "POST" });
+    const result = await safeFetch("/api/auth/logout", { method: "POST" });
+    setLoading(false);
+
+    if (!result.ok) {
+      return;
+    }
+
     router.push("/");
     router.refresh();
   }

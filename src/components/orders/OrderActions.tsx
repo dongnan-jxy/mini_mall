@@ -2,6 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import {
+  safeFetch,
+  type SafeFetchResult,
+} from "@/lib/client-fetch";
 import { ORDER_STATUS, type OrderStatus } from "@/lib/constants";
 
 /** 订单操作：模拟支付与取消 */
@@ -16,11 +20,21 @@ export default function OrderActions({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
-  async function run(request: () => Promise<Response>, fallback: string) {
+  async function run(
+    request: () => Promise<SafeFetchResult>,
+    fallback: string,
+  ) {
     setPending(true);
     setError("");
 
-    const response = await request();
+    const result = await request();
+    if (!result.ok) {
+      setError(result.message);
+      setPending(false);
+      return;
+    }
+
+    const response = result.response;
     if (!response.ok) {
       const body = await response.json().catch(() => null);
       setError(body?.error ?? fallback);
@@ -34,7 +48,7 @@ export default function OrderActions({
 
   async function pay() {
     await run(
-      () => fetch(`/api/orders/${orderId}`, { method: "PUT" }),
+      () => safeFetch(`/api/orders/${orderId}`, { method: "PUT" }),
       "支付失败，请重试",
     );
   }
@@ -48,7 +62,7 @@ export default function OrderActions({
       return;
     }
     await run(
-      () => fetch(`/api/orders/${orderId}/cancel`, { method: "POST" }),
+      () => safeFetch(`/api/orders/${orderId}/cancel`, { method: "POST" }),
       "取消失败，请重试",
     );
   }

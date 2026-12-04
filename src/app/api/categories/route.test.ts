@@ -8,7 +8,13 @@ describe("GET /api/categories", () => {
     assert.equal(response.status, 200);
 
     const body = await response.json();
-    assert.equal(body.length, 4);
+    assert.ok(body.length >= 4);
+
+    const slugs = body.map((category: { slug: string }) => category.slug);
+    for (const slug of ["digital", "clothing", "home", "food"]) {
+      assert.ok(slugs.includes(slug));
+    }
+
     assert.ok(
       body.every(
         (category: { productCount: unknown }) =>

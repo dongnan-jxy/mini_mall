@@ -11,7 +11,9 @@ export function buildLoginRedirect(requestUrl: string): string {
 
 /**
  * Next 16 的请求守卫（替代 middleware）：
- * 未登录访问购物车页面跳登录页，访问购物车接口返回 401。
+ * 未登录访问受保护页面跳登录页，访问接口返回 401。
+ * 管理员角色不在代理层判断，由 admin layout 与后台 API 的数据库校验完成，
+ * 避免 JWT 中的角色过期导致权限变更不生效。
  */
 export default async function proxy(request: NextRequest) {
   const token = request.cookies.get(SESSION_COOKIE)?.value;
@@ -40,5 +42,9 @@ export const config = {
     "/orders/:path*",
     "/api/orders",
     "/api/orders/:path*",
+    "/admin",
+    "/admin/:path*",
+    "/api/admin",
+    "/api/admin/:path*",
   ],
 };

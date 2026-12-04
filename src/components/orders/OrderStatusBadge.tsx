@@ -1,12 +1,5 @@
 import type { OrderStatus } from "@/lib/constants";
-
-const LABELS: Record<OrderStatus, string> = {
-  PENDING: "待付款",
-  PAID: "已支付",
-  SHIPPED: "已发货",
-  COMPLETED: "已完成",
-  CANCELLED: "已取消",
-};
+import { ORDER_STATUS_LABELS } from "@/lib/order-transitions";
 
 const STYLES: Record<OrderStatus, string> = {
   PENDING:
@@ -26,7 +19,7 @@ export default function OrderStatusBadge({ status }: { status: OrderStatus }) {
     <span
       className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${STYLES[status]}`}
     >
-      {LABELS[status]}
+      {ORDER_STATUS_LABELS[status]}
     </span>
   );
 }

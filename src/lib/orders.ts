@@ -1,5 +1,6 @@
 import { MEMBER_LEVELS, ORDER_STATUS, type OrderStatus } from "@/lib/constants";
 import { prisma } from "@/lib/db";
+import { ORDER_TRANSITIONS } from "@/lib/order-transitions";
 
 /** 订单项视图（含小计） */
 export type OrderItemView = {
@@ -381,4 +382,102 @@ export async function cancelOrder(
       return "OK";
     },
   );
+}
+
+/** 后台订单列表项 */
+export type AdminOrderSummary = {
+  id: string;
+  status: OrderStatus;
+  originalAmount: number;
+  discountRate: number;
+  totalAmount: number;
+  createdAt: Date;
+  totalQuantity: number;
+  user: { id: string; name: string; email: string };
+};
+
+/** 后台查询订单（按时间倒序，可选分页与状态筛选） */
+export async function listAllOrders(
+  options: { skip?: number; take?: number; status?: OrderStatus } = {},
+): Promise<AdminOrderSummary[]> {
+  const orders = await prisma.order.findMany({
+    where: options.status ? { status: options.status } : undefined,
+    orderBy: { createdAt: "desc" },
+    skip: options.skip,
+    take: options.take,
+    select: {
+      id: true,
+      status: true,
+      originalAmount: true,
+      discountRate: true,
+      totalAmount: true,
+      createdAt: true,
+      user: { select: { id: true, name: true, email: true } },
+      items: { select: { quantity: true } },
+    },
+  });
+
+  return orders.map((order) => ({
+    id: order.id,
+    status: order.status as OrderStatus,
+    originalAmount: order.originalAmount,
+    discountRate: order.discountRate,
+    totalAmount: order.totalAmount,
+    createdAt: order.createdAt,
+    totalQuantity: order.items.reduce((sum, item) => sum + item.quantity, 0),
+    user: order.user,
+  }));
+}
+
+/** 后台订单总数（可按状态筛选） */
+export async function countAllOrders(status?: OrderStatus): Promise<number> {
+  return prisma.order.count({
+    where: status ? { status } : undefined,
+  });
+}
+
+/** 后台更新订单状态结果 */
+export type AdminOrderStatusResult =
+  | "OK"
+  | "NOT_FOUND"
+  | "INVALID_TRANSITION";
+
+/**
+ * 后台订单状态流转：
+ * PAID 复用支付事务（累计消费/升级），CANCELLED 复用取消事务（回补库存/退款），
+ * SHIPPED / COMPLETED 仅更新状态。
+ */
+export async function updateOrderStatusAsAdmin(
+  orderId: string,
+  nextStatus: OrderStatus,
+): Promise<AdminOrderStatusResult> {
+  const order = await prisma.order.findUnique({
+    where: { id: orderId },
+    select: { id: true, userId: true, status: true },
+  });
+
+  if (!order) {
+    return "NOT_FOUND";
+  }
+
+  const current = order.status as OrderStatus;
+  if (!ORDER_TRANSITIONS[current]?.includes(nextStatus)) {
+    return "INVALID_TRANSITION";
+  }
+
+  if (nextStatus === ORDER_STATUS.PAID) {
+    const result = await payOrder(order.userId, order.id);
+    return result === "OK" ? "OK" : "INVALID_TRANSITION";
+  }
+
+  if (nextStatus === ORDER_STATUS.CANCELLED) {
+    const result = await cancelOrder(order.userId, order.id);
+    return result === "OK" ? "OK" : "INVALID_TRANSITION";
+  }
+
+  const updated = await prisma.order.updateMany({
+    where: { id: order.id, status: current },
+    data: { status: nextStatus },
+  });
+  return updated.count === 1 ? "OK" : "INVALID_TRANSITION";
 }
